@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>India Weather Explorer</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root { --primary: #ff9933; --secondary: #128807; --accent: #000080; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f9f9f9; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: auto; background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        
+        .header { background: var(--primary); color: white; padding: 20px; text-align: center; border-bottom: 5px solid var(--secondary); }
+        
+        .search-box { padding: 20px; display: flex; gap: 10px; justify-content: center; background: #fff; }
+        input { padding: 12px; border: 2px solid #ddd; border-radius: 5px; width: 60%; font-size: 1rem; }
+        button { padding: 12px 20px; background: var(--accent); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        
+        #weather-info { padding: 20px; text-align: center; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .temp-main { grid-column: 1 / -1; font-size: 3.5rem; color: #333; font-weight: bold; }
+        .city-name { grid-column: 1 / -1; font-size: 1.5rem; color: #666; margin-top: -10px; }
+        .stat-card { background: #f0f2f5; padding: 15px; border-radius: 10px; }
+
+        #map { height: 350px; width: 100%; border-top: 1px solid #eee; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>India Weather Man</h1>
+    </div>
+
+    <div class="search-box">
+        <input type="text" id="cityInput" placeholder="Enter City (e.g. Mumbai, Delhi, Bangalore)">
+        <button onclick="searchCity()">Search</button>
+    </div>
+
+    <div id="weather-info">
+        <div class="temp-main" id="temp">--°C</div>
+        <div class="city-name" id="location">Detecting Location...</div>
+        <div class="stat-card"><b>Humidity</b><br><span id="humidity">--</span>%</div>
+        <div class="stat-card"><b>Wind</b><br><span id="wind">--</span> km/h</div>
+    </div>
+
+    <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    let map = L.map('map').setView([20.5937, 78.9629], 5); // Center of India
+    let marker;
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Initial Weather for New Delhi
+    fetchWeather(28.6139, 77.2090, "New Delhi");
+
+    async function searchCity() {
+        const city = document.getElementById('cityInput').value;
+        if (!city) return;
+
+        // Use Geocoding API to find India-specific coordinates
+        const geoUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${city},India`;
+        
+        try {
+            const res = await fetch(geoUrl);
+            const data = await res.json();
+            if (data.length > 0) {
+                const { lat, lon, display_name } = data[0];
+                const cityName = display_name.split(',')[0];
+                fetchWeather(lat, lon, cityName);
+                map.setView([lat, lon], 10);
+            } else {
+                alert("City not found in India.");
+            }
+        } catch (e) { console.error("Search Error", e); }
+    }
+
+    async function fetchWeather(lat, lon, name) {
+        // Using Open-Meteo for high accuracy in South Asia
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=auto`;
+        
+        try {
+            const res = await fetch(url);
+            const data = await res.json();
+            
+            // Update UI
+            document.getElementById('temp').innerText = Math.round(data.current.temperature_2m) + "°C";
+            document.getElementById('location').innerText = name;
+            document.getElementById('humidity').innerText = data.current.relative_humidity_2m;
+            document.getElementById('wind').innerText = data.current.wind_speed_10m;
+
+            // Update Map Marker
+            if (marker) map.removeLayer(marker);
+            marker = L.marker([lat, lon]).addTo(map).bindPopup(name).openPopup();
+        } catch (e) { console.error("Weather Fetch Error", e); }
+    }
+</script>
+
+</body>
+</html>
